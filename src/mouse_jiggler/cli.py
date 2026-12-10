@@ -1,6 +1,6 @@
 import asyncio
+import contextlib
 import logging
-import time
 
 import click
 from rich.console import Console
@@ -10,8 +10,22 @@ from mouse_jiggler.core import MouseJiggler
 console = Console()
 
 
+async def run_until_cancelled(jiggler: MouseJiggler) -> None:
+    """
+    Run the jiggler in the background until this coroutine is cancelled (e.g. by Ctrl+C),
+    then stop the jiggler and wait for it to finish cleanly.
+    """
+    task = asyncio.create_task(jiggler.start())
+    try:
+        await asyncio.Future()  # Wait forever; only cancellation gets us out.
+    finally:
+        jiggler.stop()
+        await task
+
+
 @click.command()
-@click.option("-t", "--time-interval", default=60.0, help="Time interval in seconds between each jiggle.")
+@click.option("-t", "--time-interval", type=click.FloatRange(min=0, min_open=True), default=60.0, show_default=True,
+              help="Time interval in seconds between each jiggle.")
 @click.option("-d", "--debug", is_flag=True, help="Enable debug mode to print detailed information about each jiggle.")
 def jiggle(time_interval: float, debug: bool):
     """
@@ -23,27 +37,14 @@ def jiggle(time_interval: float, debug: bool):
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    jiggler = MouseJiggler(time_interval)
+    # The spinner would garble the debug log output, so only show it in normal mode.
+    status = contextlib.nullcontext() if debug else console.status(
+        f"[bold green]Jiggling the mouse every {time_interval:.1f} seconds... (Press Ctrl+C to stop)",
+        spinner="dots",
+    )
 
-    async def run_forever():
-        background_task = asyncio.create_task(jiggler.start())
-        try:
-            if debug:
-                # In debug mode, run indefinitely without a status spinner.
-                await asyncio.Future()
-            else:
-                with console.status(
-                        f"[bold green]Jiggling the mouse every {time_interval:.1f} seconds... (Press Ctrl+C to stop)",
-                        spinner="dots"):
-                    await asyncio.Future()
-        except asyncio.CancelledError:
-            jiggler.stop()
-            await background_task
-
-    try:
-        asyncio.run(run_forever())
-    except KeyboardInterrupt:
-        pass
+    with status, contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(run_until_cancelled(MouseJiggler(time_interval)))
 
 
 if __name__ == "__main__":
