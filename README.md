@@ -25,7 +25,7 @@ jiggle -t 60
 To set up the development environment, clone the repository and install the dependencies:
 
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows, use `venv\Scripts\activate`
+python -m venv .venv
+source .venv/bin/activate  # On Windows, use `.venv\Scripts\activate`
 pip install -e .
 ```
