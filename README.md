@@ -29,3 +29,13 @@ python -m venv .venv
 source .venv/bin/activate  # On Windows, use `.venv\Scripts\activate`
 pip install -e .
 ```
+
+### Using direnv
+
+If you use [direnv](https://direnv.net/), the repository's `.envrc` creates `.venv` if it is missing and activates it
+whenever you enter the directory. Allow it once, then install the dependencies:
+
+```bash
+direnv allow
+pip install -e .
+```
